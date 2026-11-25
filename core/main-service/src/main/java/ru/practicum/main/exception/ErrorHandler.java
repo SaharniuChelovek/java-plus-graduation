@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ru.practicum.stats.exception.StatsServerUnavailable;
 
 import java.util.stream.Collectors;
 
@@ -92,5 +93,17 @@ public class ErrorHandler {
                 .build();
 
         return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @ExceptionHandler(StatsServerUnavailable.class)
+    public ResponseEntity<ErrorResponse> handleStatsUnavailable(StatsServerUnavailable e) {
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .status(HttpStatus.SERVICE_UNAVAILABLE.name())
+                .reason("Сервис статистики недоступен")
+                .message(e.getMessage())
+                .timestamp(now())
+                .build();
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.SERVICE_UNAVAILABLE);
     }
 }

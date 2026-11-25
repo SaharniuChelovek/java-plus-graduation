@@ -1,15 +1,20 @@
 package ru.practicum.stats.client;
 
+import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.retry.backoff.FixedBackOffPolicy;
+import org.springframework.retry.policy.SimpleRetryPolicy;
+import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import ru.practicum.stats.dto.EndpointHitDto;
 import ru.practicum.stats.dto.ViewStatsDto;
+import ru.practicum.stats.exception.StatsServerUnavailable;
 
 import java.net.URI;
 import java.time.LocalDateTime;
@@ -21,6 +26,7 @@ import java.util.List;
 public class StatsClientImpl implements StatsClient {
     private final RestClient restClient;
     private final DiscoveryClient discoveryClient;
+    private final RetryTemplate retryTemplate;
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -34,21 +40,36 @@ public class StatsClientImpl implements StatsClient {
                 .requestFactory(new HttpComponentsClientHttpRequestFactory())
                 .defaultHeader("Content-Type", "application/json")
                 .build(); // baseUrl больше не нужен
+
+        this.retryTemplate = new RetryTemplate();
+        FixedBackOffPolicy backOff = new FixedBackOffPolicy();
+        backOff.setBackOffPeriod(3000L);
+        retryTemplate.setBackOffPolicy(backOff);
+        SimpleRetryPolicy retryPolicy = new SimpleRetryPolicy();
+        retryPolicy.setMaxAttempts(3);
+        retryTemplate.setRetryPolicy(retryPolicy);
+
     }
 
-    private URI getStatsServerUri() {
-        return discoveryClient.getInstances(STATS_SERVICE_ID).stream()
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Сервис " + STATS_SERVICE_ID + " не найден в Eureka"))
-                .getUri();
+    private URI makeUri(String path) {
+        ServiceInstance instance = retryTemplate.execute(ctx -> getInstance());
+        return URI.create("http://" + instance.getHost() + ":" + instance.getPort() + path);
+    }
+
+    private ServiceInstance getInstance() {
+        try {
+            return discoveryClient.getInstances(STATS_SERVICE_ID).getFirst();
+        } catch (Exception e) {
+            throw new StatsServerUnavailable(
+                    "Ошибка обнаружения адреса сервиса статистики с id: " + STATS_SERVICE_ID, e);
+        }
     }
 
     @Override
     public void hit(EndpointHitDto hitDto) {
         try {
             restClient.post()
-                    .uri(getStatsServerUri().resolve(HIT))
+                    .uri(makeUri(HIT))
                     .body(hitDto)
                     .retrieve()
                     .toBodilessEntity();
@@ -61,10 +82,11 @@ public class StatsClientImpl implements StatsClient {
     @Override
     public List<ViewStatsDto> getStats(LocalDateTime start, LocalDateTime end,
                                        List<String> uris, Boolean unique) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUri(getStatsServerUri())
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUri(makeUri(STATS))
                 .path(STATS)
                 .queryParam("start", start.format(FORMATTER))
                 .queryParam("end", end.format(FORMATTER));
+
 
         if (uris != null && !uris.isEmpty()) {
             builder.queryParam("uris", uris.toArray());
