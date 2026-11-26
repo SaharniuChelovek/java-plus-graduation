@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - ${CONFIG_REPO_PATH:file:./infra/config-repo}
+            - ${CONFIG_REPO_PATH:file:./infra/config-repo}/core
+            - ${CONFIG_REPO_PATH:file:./infra/config-repo}/stats
+
+server:
+  port: 0
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    instance-id: ${spring.application.name}:${random.value}
