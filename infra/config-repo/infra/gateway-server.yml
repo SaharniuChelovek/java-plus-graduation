@@ -11,4 +11,4 @@ spring:
         - id: main-service-route
           uri: lb://main-service
           predicates:
-            - Path=/categories/**,/compilations/**,/events/**,/rating/**,/admin/**,/users/**
+            - Path=/categories/**,/compilations/**,/events/**,/rating/**,/admin/**,/users/**,/test/**
