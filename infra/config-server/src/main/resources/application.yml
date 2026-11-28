@@ -11,6 +11,7 @@ spring:
             - ${CONFIG_REPO_PATH:file:./infra/config-repo}
             - ${CONFIG_REPO_PATH:file:./infra/config-repo}/core
             - ${CONFIG_REPO_PATH:file:./infra/config-repo}/stats
+            - ${CONFIG_REPO_PATH:file:./infra/config-repo}/infra
 
 server:
   port: 0
