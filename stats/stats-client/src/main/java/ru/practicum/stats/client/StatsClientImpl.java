@@ -83,7 +83,6 @@ public class StatsClientImpl implements StatsClient {
     public List<ViewStatsDto> getStats(LocalDateTime start, LocalDateTime end,
                                        List<String> uris, Boolean unique) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUri(makeUri(STATS))
-                .path(STATS)
                 .queryParam("start", start.format(FORMATTER))
                 .queryParam("end", end.format(FORMATTER));
 
@@ -100,12 +99,12 @@ public class StatsClientImpl implements StatsClient {
                 .retrieve()
                 // Перехват ответа ошибки и проброс нового исключения для дальнейшей обработке в мэйне
                 .onStatus(HttpStatusCode::is4xxClientError, (request, response) -> {
-                    log.error("Ошибка запроса статистики (4xx): {}", response.getStatusCode());
+                    log.error("Ошибка запроса статистики (4xx): {} {}", response.getStatusCode(), request.getURI());
                     throw new IllegalArgumentException("Некорректный интервал дат для сбора статистики");
                 })
                 // Перехват ответа ошибки и проброс нового исключения для дальнейшей обработке в мэйне
                 .onStatus(HttpStatusCode::is5xxServerError, (request, response) -> {
-                    log.error("Сервер статистики недоступен (5xx): {}", response.getStatusCode());
+                    log.error("Сервер статистики недоступен (5xx): {} {}", response.getStatusCode(), request.getURI());
                     throw new IllegalStateException("Сервер статистики временно недоступен");
                 })
                 .body(new ParameterizedTypeReference<List<ViewStatsDto>>() {
