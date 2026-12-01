@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: discovery-server
+
+server:
+  port: 8761
+
+eureka:
+  client:
+    register-with-eureka: false   # сервер не регистрирует сам себя
+    fetch-registry: false
